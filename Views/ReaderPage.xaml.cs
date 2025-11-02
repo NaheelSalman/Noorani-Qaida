@@ -7,11 +7,13 @@ public partial class ReaderPage : ContentPage
     private double xOffset = 0;
     private double yOffset = 0;
 
-    public ReaderPage()
+    public ReaderPage(ReaderViewModel viewModel)
     {
         InitializeComponent();
-        BindingContext = new ReaderViewModel();
+        BindingContext = viewModel;
     }
+   
+  
 
     void OnPinchUpdated(object sender, PinchGestureUpdatedEventArgs e)
     {

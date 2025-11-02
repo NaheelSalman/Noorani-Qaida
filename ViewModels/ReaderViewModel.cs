@@ -4,8 +4,10 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Input;
 using AsyncAwaitBestPractices;
+using NooraniQaida.Services;
 public class ReaderViewModel : INotifyPropertyChanged
 {
+    private readonly ReadingHistoryService _historyService; // NEW: Service reference
     public ObservableCollection<string> BookPages { get; } = new ObservableCollection<string>();
 
     int selectedIndex;
@@ -16,6 +18,7 @@ public class ReaderViewModel : INotifyPropertyChanged
         {
             if (selectedIndex != value)
             {
+                _historyService.SaveHistoryAsync(value).SafeFireAndForget();
                 selectedIndex = value;
                 OnPropertyChanged(nameof(SelectedIndex));
                 OnPropertyChanged(nameof(PageIndicator));
@@ -28,8 +31,9 @@ public class ReaderViewModel : INotifyPropertyChanged
     public ICommand NextCommand { get; }
     public ICommand PreviousCommand { get; }
 
-    public ReaderViewModel()
+    public ReaderViewModel(ReadingHistoryService historyService)
     {
+        _historyService = historyService;
         NextCommand = new Command(() =>
         {
             if (SelectedIndex < BookPages.Count - 1)
@@ -41,19 +45,9 @@ public class ReaderViewModel : INotifyPropertyChanged
             if (SelectedIndex > 0)
                 SelectedIndex--;
         });
-        //LoadPages();
+
         LoadPagesFromManifestAsync().SafeFireAndForget();
     }
-    //private void LoadPages()
-    //{
-    //    BookPages.Clear();
-    //    for (int i = 1; i <= 31; i++)
-    //    {
-    //        var fileName = $"page_{i}.png";
-    //        BookPages.Add(fileName);
-    //    }
-    //    OnPropertyChanged(nameof(PageIndicator));
-    //}
 
     async Task LoadPagesFromManifestAsync()
     {
@@ -65,16 +59,18 @@ public class ReaderViewModel : INotifyPropertyChanged
             var list = JsonSerializer.Deserialize<List<string>>(json);
             if (list != null)
             {
-                // We assume manifest lists pages in reading order (rightmost first).
                 foreach (var p in list)
                     BookPages.Add(p);
             }
+            var record = await _historyService.GetLastHistoryAsync();
+            int lastIndex = record?.LastReadPageIndex ?? 0; // Use 0 if no record exists
+
+            // Ensure the last index is valid for the loaded collection
+            SelectedIndex = Math.Min(lastIndex, BookPages.Count > 0 ? BookPages.Count - 1 : 0);
             OnPropertyChanged(nameof(PageIndicator));
         }
         catch (Exception ex)
         {
-            // Fallback: if no manifest, you can try to generate names programmatically
-            // or show error. For now, keep it simple.
             System.Diagnostics.Debug.WriteLine("Failed to load pages.json: " + ex);
         }
     }
@@ -84,7 +80,7 @@ public class ReaderViewModel : INotifyPropertyChanged
         // Because pages.json is in right-to-left reading order, mapping to logical "page number" is:
         // display page as (BookPages.Count - SelectedIndex)
         if (BookPages.Count == 0) return 0;
-        return BookPages.Count - SelectedIndex;
+        return SelectedIndex + 1;
     }
 
     public event PropertyChangedEventHandler PropertyChanged;

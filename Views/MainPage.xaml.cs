@@ -1,12 +1,21 @@
+using AsyncAwaitBestPractices;
 using NooraniQaida.ViewModels;
 
 namespace NooraniQaida.Views;
 
 public partial class MainPage : ContentPage
 {
-    public MainPage()
+    public MainPage(MainViewModel viewModel)
     {
         InitializeComponent();
-        BindingContext = new MainViewModel();
+        BindingContext = viewModel;
+    }
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is MainViewModel viewModel)
+        {
+            viewModel.LoadLastReadHistoryAsync().SafeFireAndForget();
+        }
     }
 }
